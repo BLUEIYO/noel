@@ -1,6 +1,7 @@
 @font-face{font-family:Noel;src:url(/script.woff2)}
 *{box-sizing:border-box}
 body{margin:0;color:#fff5da;background:#061125;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+html,body,main{overscroll-behavior:none}
 body,main{overflow:hidden;position:fixed;inset:0}
 canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}

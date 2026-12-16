@@ -55,20 +55,20 @@ const glow=stamp()
 export function world(canvas,events){
  const c=canvas.getContext('2d',{alpha:false})
  if(!c.roundRect)c.roundRect=c.rect
- let W,H,dpr,angle=0,target=null,speed=0,zoom=1,aim=1,pan=0,panAim=0,last=0,touched=performance.now(),hits=[],cards=[],place=false,selected=-1
+ let W,H,dpr,angle=0,target=null,speed=0,zoom=1,aim=1,dragAxis=null,last=0,touched=performance.now(),hits=[],cards=[],place=false,selected=-1
  let intro=localStorage.noelIntro||matchMedia('(prefers-reduced-motion: reduce)').matches?-10000:performance.now()
  const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
  let fly='',birth=-10000,meteor=-10000,lit=false,midnight=-60000,night='',snow=[],steps=[],pointers=new Map(),pinch=0,start=null
- let stop=false,started=false
+ let stop=false,started=false,stampStep=()=>{}
  function resize(){
   const box=canvas.getBoundingClientRect()
   W=box.width;H=box.height;dpr=min(2,devicePixelRatio||1)
   canvas.width=W*dpr;canvas.height=H*dpr
  }
  resize();window.addEventListener('resize',resize)
- function reset(){target=0;speed=0;aim=1;panAim=0;touched=performance.now()}
+ function reset(){target=0;speed=0;aim=1;touched=performance.now()}
  function skip(){intro=-10000;localStorage.noelIntro=1}
- function center(slot){target=slots[slot].a;speed=0;aim=1;panAim=0;touched=performance.now()}
+ function center(slot){target=slots[slot].a;speed=0;aim=1;touched=performance.now()}
  function stars(){meteor=performance.now();ding(6)}
  function spot(x,y,w){c.drawImage(glow,x-w/2,y-w/2,w,w)}
  function disk(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,tau);c.fill()}
@@ -81,7 +81,7 @@ export function world(canvas,events){
   const dt=clamp((t-last)/1000,0,.065)
   if(!photo){
    last=t
-   zoom=mix(zoom,aim,dt*9);pan=mix(pan,panAim,dt*9)
+   zoom=abs(zoom-aim)<.0001?aim:mix(zoom,aim,dt*9)
    if(target!==null){
     const delta=Math.atan2(sin(target-angle),cos(target-angle))
     angle+=delta*dt*7
@@ -96,16 +96,28 @@ export function world(canvas,events){
   if(progress===1&&intro>=0)skip()
   document.body.classList.toggle('arrive',progress<.77)
   const mobile=W/H<.83, unit=min(H*(mobile?.59:.755),W*1.04),S=unit*zoom*(.42+.58*ease)
-  const X=W*.5,Y=H*(mobile?.523:.47)-S*.5+pan,ground=Y+S*.962
+  // Fixed eye height. The trunk axis, ground props and footprints share this yaw transform.
+  const X=W*.5,mid=H*(mobile?.523:.47),Y=mid-.5*S
+  const floor=.968,ground=Y+S*floor
   const project=(a,r,y)=>{
    const z=cos(a-angle)*r,f=3.6/(3.6-z)
-   return {x:X+sin(a-angle)*r*S*f,y:Y+S*(.49+(y-.49)*f),z,f}
+   return {x:X+sin(a-angle)*r*S*f,y:mid+S*(y-.5)*f,z,f}
+  }
+  const crown=y=>.05+(y-.05)*.935
+  const onSnow=(x,z)=>project(Math.atan2(x,z),Math.hypot(x,z),floor)
+  stampStep=(x,y)=>{
+   const f=(y-mid)/(ground-mid)
+   if(f<.76)return
+   const z=3.6*(1-1/f),l=(x-X)/(S*f)
+   steps.push([l*cos(angle)+z*sin(angle),z*cos(angle)-l*sin(angle)])
+   if(steps.length>30)steps.shift()
   }
   c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#061127';c.fillRect(0,0,W,H)
   hits=[]
-  const bh=max(H*1.05,W/3)*(1+.09*(zoom-1)),bw=bh*2.55,by=H*.72-bh*.72
+  const horizon=min(H*.69,ground-.075*S)
+  const bh=max(H*1.06,W/2.55,(H-horizon)/.28)*(1+.09*max(0,zoom-1)),bw=bh*2.55,by=horizon-bh*.72
   const house=X-(mobile?W*.38:W*.31),left=house-bw*.219
-  let shift=((angle/tau*2*bw)%(bw*2)+bw*2)%(bw*2)
+  let shift=((-angle/tau*2*bw)%(bw*2)+bw*2)%(bw*2)
   for(let i=-1;i<4;i++){
    const x=left-shift+i*bw
    if(x>W||x+bw<0)continue
@@ -118,24 +130,39 @@ export function world(canvas,events){
   const shade=c.createLinearGradient(0,0,0,H)
   shade.addColorStop(0,'#030c22a1');shade.addColorStop(.46,'#030d2326');shade.addColorStop(1,'#02092078')
   c.fillStyle=shade;c.fillRect(0,0,W,H)
-  for(let i=0;i<15;i++){
-   const d=(i+1)/15,r=.003+.012*d,p=project(PI*.94,.01,1)
-   footprint(X-(.23*d+.026*sin(d*6)+.011*(-1)**i)*S*cos(angle),p.y+.41*d*S,r*S)
+  for(let i=0;i<21;i++){
+   const d=(i+1)*.079
+   const p=onSnow(-.135*d+.032*sin(d*4)+.023*(-1)**i,d)
+   if(p.y>horizon)footprint(p.x,p.y,.009*S*p.f)
   }
-  for(const s of steps)footprint(...s)
-  c.save();c.globalCompositeOperation='lighter';c.translate(X,ground);c.scale(1,.105);spot(0,0,S*1.45);spot(-S*.2,0,S*.59);spot(S*.23,0,S*.68);c.restore()
-  c.fillStyle='#311c10';c.fillRect(X-.035*S,Y+.49*S,.07*S,.47*S)
-  const nodes=pieces.map(p=>({...p,...project(p.a,p.r,p.y),level:p.y}))
+  for(const [x,z] of steps){
+   const p=onSnow(x,z);if(p.y>horizon)footprint(p.x,p.y,.012*S*p.f)
+  }
+  // Soft bounced light on the snow, with an unlit contact patch under the canopy.
+  function pool(x,y,w,h,color){
+   c.save();c.translate(x,y);c.scale(w,h)
+   const g=c.createRadialGradient(0,0,0,0,0,1)
+   g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00')
+   c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
+  }
+  pool(X,ground,S*.54,S*.101,'#ffcf8ee0')
+  pool(X-S*.22,ground,S*.15,S*.035,'#ffbd6966')
+  pool(X+S*.24,ground,S*.15,S*.035,'#ffbd6966')
+  pool(X,ground,S*.325,S*.047,'#101327b0')
+  pool(X,ground+S*.002,S*.139,S*.02,'#060b1aff')
+  const nodes=pieces.map(p=>({...p,...project(p.a,p.r,crown(p.y)),level:p.y}))
+  nodes.push({kind:'trunk',z:0})
   for(let i=0;i<3;i++){
-   const pos=project([-.46,.04,.57][i],.208,.93)
-   nodes.push({...pos,z:1,kind:'gift',i})
+   const pos=onSnow([.105,.211,.298][i],[.2,.137,.22][i])
+   pool(pos.x,pos.y,S*.108*pos.f,S*.017*pos.f,'#0a0a16fa')
+   nodes.push({...pos,kind:'gift',i})
   }
   let taken=new Set(cards.filter(k=>!k.demo).map(k=>k.slot))
   const front=[]
   slots.forEach(({a,r,y},i)=>{
    const card=cards.find(k=>k.slot===i)
    if(!card&&!place)return
-   const p=project(a,r,y)
+   const p=project(a,r,crown(y))
    if(p.z<-.006)return
    if(place&&!taken.has(i))front.push({...p,kind:'plus',i})
    else if(card)front.push({...p,kind:'card',i,card})
@@ -143,12 +170,40 @@ export function world(canvas,events){
   const arrival=clamp((t-birth)/1450)
   for(const p of nodes.sort((a,b)=>a.z-b.z)){
    let {kind,x,y,f}=p
+   if(kind==='trunk'){
+    c.save();c.translate(X,ground);c.scale(S,S)
+    const bark=c.createLinearGradient(-.05,0,.05,0)
+    for(const [q,v] of [[0,'#241914'],[.3,'#764630'],[.46,'#583320'],[.88,'#2c1914'],[1,'#94613a']])bark.addColorStop(q,v)
+    c.beginPath();c.moveTo(-.027,-.68);c.lineTo(-.039,-.066)
+    c.quadraticCurveTo(-.041,-.016,-.078,.003)
+    c.lineTo(.076,.003);c.quadraticCurveTo(.04,-.015,.039,-.074);c.lineTo(.027,-.68)
+    c.fillStyle=bark;c.fill()
+    c.save();c.clip()
+    for(let j=-12;j<=12;j++){
+     const x=j*.005+.002*sin(j*9+angle)
+     c.beginPath();c.moveTo(x*1.36,.01);c.lineTo(x,-.048);c.lineTo(x+.003*sin(j),-.2)
+     c.lineWidth=.001+abs(sin(j*4))*.002;c.strokeStyle=j%3?'#130c0975':'#ffce8644';c.stroke()
+    }
+    c.restore()
+    const frost=c.createLinearGradient(0,-.017,0,.023)
+    frost.addColorStop(0,'#ffe6bb');frost.addColorStop(.45,'#c9b9ad');frost.addColorStop(1,'#9aa4c000')
+    c.beginPath();c.moveTo(-.154,.023)
+    c.bezierCurveTo(-.083,.011,-.087,-.026,-.047,-.011)
+    c.bezierCurveTo(-.02,-.009,-.024,.002,.008,-.004)
+    c.bezierCurveTo(.046,-.01,.085,-.024,.148,.023)
+    c.lineTo(.13,.027);c.lineTo(-.14,.027);c.fillStyle=frost;c.fill()
+    for(let j=0;j<136;j++){
+     const x=.126*sin(7.3*j),y=.014+.009*cos(j*32)-.012*cos(20*x)
+     disk(x,y,.0008+.0005*sin(j),j%2?'#fff4d650':'#51659839')
+    }
+    c.restore();continue
+   }
    if(kind==='gift'){
-    const w=S*[.114,.148,.099][p.i]
-    const gx=x-w/2,gy=ground-w+.027*S+(.01*S*(p.i===1))
+    const w=S*f*[.102,.133,.09][p.i]
+    const gx=x-w/2,gy=y-.965*w
     c.save();if(p.i===2)c.filter='grayscale(1) brightness(1.85)';if(!p.i)c.filter='sepia(.88) brightness(1.5)'
     c.drawImage(fir,680,678,530,533,gx,gy,w,w);c.restore()
-    hit(x,gy+w/2,max(17,w*.46),()=>events.gift(p.i));continue
+    if(p.z>=0||abs(x-X)>.08*S)hit(x,gy+w/2,max(17,w*.46),()=>events.gift(p.i));continue
    }
    if(kind==='spray'||kind==='limb'){
     c.save();c.translate(x,y)
@@ -227,7 +282,7 @@ export function world(canvas,events){
  ready.then(()=>requestAnimationFrame(loop))
  const distance=()=>{let [a,b]=pointers.values();return Math.hypot(b.x-a.x,b.y-a.y)}
  canvas.onpointerdown=e=>{
-  skip();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);start=pointers.size===1?e:null
+  skip();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);dragAxis=pointers.size===1?null:"pinch";start=pointers.size===1?e:null
   speed=0;target=null;touched=performance.now()
   if(pointers.size===2)pinch=distance()
  }
@@ -236,25 +291,32 @@ export function world(canvas,events){
   if(!p){canvas.style.cursor=getHit(e)?'pointer':'grab';return}
   pointers.set(e.pointerId,e)
   if(pointers.size===2){const d=distance();aim=clamp(aim*d/max(pinch,1),.7,2.2);pinch=d;return}
-  const dx=(p.x-e.x)*4/min(W,H)
-  if(start&&Math.hypot(e.x-start.x,e.y-start.y)>6)start=null
-  angle+=dx;speed=clamp(dx*30,-3,3)
-  const edge=max(0,aim-1)*H*.4
-  panAim=clamp(panAim+e.y-p.y,-edge,edge)
+  if(dragAxis==='pinch'||dragAxis==='vertical')return
+  let dx=p.x-e.x
+  if(start){
+   dx=start.x-e.x
+   const dy=start.y-e.y
+   if(Math.hypot(dx,dy)<=6)return
+   start=null
+   if(abs(dy)>abs(dx)){dragAxis='vertical';return}
+   dragAxis='horizontal'
+  }
+  const delta=dx*4/min(W,H)
+  angle+=delta;speed=clamp(delta*22,-2,2)
  }
  function getHit(e){return hits.slice().reverse().find(h=>Math.hypot(h.x-e.x,h.y-e.y)<h.r)}
  canvas.onpointerup=e=>{
   touched=performance.now();pointers.delete(e.pointerId)
-  if(start){
+  if(start&&Math.hypot(e.x-start.x,e.y-start.y)<=6){
    speed=0;const h=getHit(e)
    if(h)h.run()
-   else if(e.y>H*.71){steps.push([e.x,e.y,8]);if(steps.length>30)steps.shift()}
+   else if(e.y>H*.71){stampStep(e.x,e.y)}
    else burst(e.x,e.y,32)
   }
   start=null
  }
  canvas.onpointercancel=()=>{pointers.clear();speed=0;start=null}
- canvas.onwheel=e=>{e.preventDefault();skip();aim=clamp(aim*Math.exp(-e.deltaY*.001),.7,2.2);panAim*=.7;touched=performance.now()}
+ canvas.onwheel=e=>{e.preventDefault();skip();aim=clamp(aim*Math.exp(-e.deltaY*.001),.7,2.2);touched=performance.now()}
  return {reset,skip,center,stars,set(items,picking,pick){cards=items;place=picking;selected=pick},
  pause(v){stop=v},arrive(k){birth=performance.now();fly=k.id;center(k.slot);stars()},
  photo(){

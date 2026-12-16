@@ -126,7 +126,7 @@ function share(){
  bind('copy',async()=>{try{await navigator.clipboard.writeText(url);toast('链接已复制')}catch{$('url').select();toast('请长按所选链接复制')}})
 }
 function menu(){
- modal(cfg.name,row(button('wall','祝福墙'),button('mine','我的卡片'))+row(button('gifts','树下礼物'),button('audio','音乐和环境音'))+row(button('reset','还原视角'),button('pause',paused?'开启环绕':'暂停环绕'))+row(button('photo','纪念照片'),button('book','年度合集'))+button('owner','树主管理')+hint('左右拖动环绕，双指或滚轮缩放。试试轻触树顶的星星、彩球、小木屋和雪地。')+hint('免登录，卡片归属和数量按浏览器计算。'+(cfg.demos?'树上有示例卡，选择空位即可替换。':'')))
+ modal(cfg.name,row(button('wall','祝福墙'),button('mine','我的卡片'))+row(button('gifts','树下礼物'),button('audio','音乐和环境音'))+row(button('reset','还原视角'),button('pause',paused?'开启环绕':'暂停环绕'))+row(button('photo','纪念照片'),button('book','年度合集'))+button('owner','树主管理')+hint('左右拖动绕树看，双指或滚轮缩放。树身中心固定，不能上下拖动。试试轻触树顶的星星、彩球、小木屋和雪地。')+hint('免登录，卡片归属和数量按浏览器计算。'+(cfg.demos?'树上有示例卡，选择空位即可替换。':'')))
  bind('wall',()=>wall());bind('mine',()=>wall('mine'));bind('gifts',()=>gift());bind('audio',audio)
  bind('reset',()=>{scene.reset();panel.close()});bind('pause',()=>{paused=!paused;scene.pause(paused);panel.close()})
  bind('photo',()=>{const src=scene.photo();modal('雪夜留影','<img class="full" src="'+src+'">'+hint('在微信里长按照片即可保存。')+'<a class="action" href="'+src+'" download="圣诞夜.jpg">保存纪念照片</a>')})
