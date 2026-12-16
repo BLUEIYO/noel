@@ -6,15 +6,15 @@ const clamp=(v,a=0,b=1)=>min(b,max(a,v))
 const mix=(a,b,t)=>a+t*(b-a)
 function image(url){const im=new Image();im.src=url;return im}
 const small=matchMedia('(max-width: 720px)').matches
-const sky=image(small?'/snow-sm.webp':'/snow.webp'),fir=image('/pine.webp')
+const sky=image(small?'./snow-sm.webp':'./snow.webp'),fir=image('./pine.webp')
 const album=new Image()
 let originals
 export const ready=Promise.all([sky.decode(),fir.decode()]).catch(async()=>{
- if(!sky.naturalWidth)sky.src='/valley.png'
- if(!fir.naturalWidth)fir.src='/fir.png'
+ if(!sky.naturalWidth)sky.src='./valley.png'
+ if(!fir.naturalWidth)fir.src='./fir.png'
  await Promise.all([sky.decode(),fir.decode()])
 })
-ready.then(()=>{album.src='/mini.webp'},()=>{})
+ready.then(()=>{album.src='./mini.webp'},()=>{})
 function branch(ctx,u,v,w,h,x,y,width,height){
  const scale=fir.naturalWidth/1254
  ctx.drawImage(fir,u*scale,v*scale,w*scale,h*scale,x,y,width,height)
@@ -25,8 +25,8 @@ for(const [y,n,offset] of [[.28,4,.45],[.425,6,-.72],[.57,8,.18],[.71,10,-.45],[
 }
 export const demos=[0,4,11,17,20,27].map((slot,i)=>({id:'d'+i,slot,demo:true,style:[0,0,1,5,0,0][i],pic:[0,2,null,null,1,3][i],body:['愿你每天都被爱包围。','下雪了，一起堆雪人吧！','平安喜乐','新年快乐','想和你一起去看雪山。','天冷了，给你留了一杯热可可。'][i]}))
 export async function sample(i){
- originals??=image('/photos.webp')
- try{await originals.decode()}catch{originals=image('/moments.png');await originals.decode()}
+ originals??=image('./photos.webp')
+ try{await originals.decode()}catch{originals=image('./moments.png');await originals.decode()}
  const album=originals
  const c=document.createElement('canvas');c.width=c.height=540
  const w=album.width/2

@@ -16,7 +16,19 @@ export async function GET(req:Request){
  const r=await env.BUCKET.get('music/'+id)
  return r?media(r,'audio/mpeg'):new Response(null,{status:404})
 }
+// Only the published GitHub Pages origin can access the guest API cross-origin.
+const pagesOrigin='https://blueiyo.github.io'
 export async function POST(req:Request){
+ const pages=req.headers.get('Origin')===pagesOrigin
+ if(pages&&req.headers.has('x-tree'))return bad('请在原站管理')
+ const response=await handlePost(req,pages)
+ if(pages){
+  response.headers.set('Access-Control-Allow-Origin',pagesOrigin)
+  response.headers.append('Vary','Origin')
+ }
+ return response
+}
+async function handlePost(req:Request,pages:boolean){
  const {DB,BUCKET,TREE_HASH}=env
  const sql=(s:string,...args:any[])=>DB.prepare(s).bind(...args)
  const admin=!!TREE_HASH&&await hash(req.headers.get('x-tree')||'')===TREE_HASH
@@ -33,7 +45,7 @@ export async function POST(req:Request){
   if(prev)await BUCKET.delete('music/'+prev)
   return reply({ok:true})
  }
- if(!type.startsWith('application/json'))return bad('请求格式错误')
+ if(!type.startsWith('application/json')&&!(pages&&type.startsWith('text/plain')))return bad('请求格式错误')
  const b=await req.json() as any
  if(typeof b?.device!=='string'||!/^[a-f0-9-]{36}$/.test(b.device))return bad('设备标识无效')
  const who=await hash(b.device),op=b.op,now=Date.now(),year=nowYear()

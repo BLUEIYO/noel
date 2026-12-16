@@ -201,7 +201,7 @@ export function setSound(musicOn, ambientOn, customUrl = '') {
   if (customUrl) {
     try {
       const candidate = new URL(customUrl, location.href)
-      if (candidate.origin === location.origin && /^https?:$/.test(candidate.protocol)) {
+      if ((candidate.origin === location.origin || (location.origin === 'https://blueiyo.github.io' && candidate.origin === 'https://noel-snow-7mq26.peachydell28.chatgpt.site' && candidate.pathname === '/api/tree')) && /^https?:$/.test(candidate.protocol)) {
         url = candidate.href
       }
     } catch { /* Use the built-in music for invalid paths. */ }

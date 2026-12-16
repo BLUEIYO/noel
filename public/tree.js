@@ -2,6 +2,9 @@ import {world,ready,slots,demos,sample} from './world.js?v=3'
 import {setSound,ding} from './sound.js'
 const $=id=>document.getElementById(id),panel=$('panel'),nav=$('nav'),bar=$('bar'),notice=$('notice')
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
+const pages=location.origin==='https://blueiyo.github.io'
+const original='https://noel-snow-7mq26.peachydell28.chatgpt.site'
+const endpoint=(pages?original:'')+'/api/tree'
 const device=localStorage.noelDevice||(crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(18)),n=>n.toString(16).padStart(2,'0')).join(''))
 localStorage.noelDevice=device
 const styles=['拍立得','牛皮纸','红色信封','水晶球','星星吊牌','圣诞袜']
@@ -14,7 +17,7 @@ const password=(id,placeholder)=>'<input type="password" autocomplete="off" maxl
 const options=(arr,v=0)=>arr.map((s,i)=>'<option value="'+i+'" '+(i===v?'selected':'')+'>'+s+'</option>').join('')
 const check=(id,s,on)=>'<label><input type="checkbox" id="'+id+'" '+(on?'checked':'')+'> '+s+'</label>'
 const date=t=>new Date(t+28800000).toISOString().slice(0,16).replace('T',' ')
-let cfg,cards=[],shown=[],yr,year,isAdmin=false,adminKey=sessionStorage.noelKey||'',gate=sessionStorage.gate||'',count=0
+let cfg,cards=[],shown=[],yr,year,isAdmin=false,adminKey=pages?'':sessionStorage.noelKey||'',gate=sessionStorage.gate||'',count=0
 let draft=null,slot=-1,pending=false,first=true,paused=false,music=localStorage.music==='1',ambient=localStorage.ambient!=='0',timer,serial=0
 const scene=world($('scene'),{gift,open:read,pick(i){slot=i;render();ding(3)}})
 function toast(s){
@@ -38,14 +41,14 @@ function modal(title,html){
 }
 panel.onclick=e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.x<r.left||e.x>r.right||e.y<r.top||e.y>r.bottom)panel.close()}}
 async function api(op,data={}){
- const r=await fetch('/api/tree',{method:'POST',headers:{'Content-Type':op==='song'?'audio/mpeg':'application/json','X-Tree':adminKey},body:op==='song'?data:JSON.stringify({op,device,yr,gate,...data})})
+ const r=await fetch(endpoint,{method:'POST',headers:pages?{'Content-Type':'text/plain;charset=UTF-8'}:{'Content-Type':op==='song'?'audio/mpeg':'application/json','X-Tree':adminKey},body:op==='song'?data:JSON.stringify({op,device,yr,gate,...data})})
  if(op==='photo'&&r.ok)return r.blob()
  const a=await r.json()
  if(a.error)throw Error(a.error)
  if(a.locked&&op!=='list')throw Error('请重新输入访问密码')
  return a
 }
-function sound(){setSound(music,ambient,cfg?.music?'/api/tree?song='+cfg.music:'')}
+function sound(){setSound(music,ambient,cfg?.music?endpoint+'?song='+cfg.music:'')}
 document.addEventListener('pointerdown',sound,{once:true})
 const controls=[
  ['share','分享',icon('M8 11L16 6M8 13l8 5M8 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0'),share],
@@ -113,7 +116,7 @@ function start(){
  if(!loading)loading=refresh().catch(()=>toast('连接暂时中断，稍后会自动重试')).finally(()=>{loading=null})
  return loading
 }
-actions();start();ready.catch(()=>toast('场景加载失败，请刷新重试'))
+actions();start().then(()=>{if(!pages&&location.hash==='#admin')login()});ready.catch(()=>toast('场景加载失败，请刷新重试'))
 setInterval(()=>{if(!document.hidden&&!pending&&!(panel.open&&($('key')||$('unlock'))))start()},6500)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending)start()})
 function audio(){
@@ -125,8 +128,8 @@ function audio(){
  bind('done',()=>panel.close())
 }
 function share(){
- const url=location.origin+'/'
- modal('邀请亲友', '<img class="qr" src="/share.png" alt="圣诞树二维码">'+hint('微信长按保存二维码，或复制链接发给朋友。')+'<input id="url" readonly value="'+esc(url)+'">'+button('copy','复制链接',true)+hint(cfg.gated?'请单独告诉朋友访问密码。':'拿到链接的人都可以访问，请只发给信任的亲友。'))
+ const url=new URL('./',location.href).href
+ modal('邀请亲友', '<img class="qr" src="./share.png" alt="圣诞树二维码">'+hint('微信长按保存二维码，或复制链接发给朋友。')+'<input id="url" readonly value="'+esc(url)+'">'+button('copy','复制链接',true)+hint(cfg.gated?'请单独告诉朋友访问密码。':'拿到链接的人都可以访问，请只发给信任的亲友。'))
  bind('copy',async()=>{try{await navigator.clipboard.writeText(url);toast('链接已复制')}catch{$('url').select();toast('请长按所选链接复制')}})
 }
 function menu(){
@@ -276,6 +279,7 @@ function book(){
  })
 }
 function login(){
+ if(pages){location.assign(original+'/#admin');return}
  modal('树主管理',password('key','输入私人管理密钥')+button('enter','进入管理',true))
  bind('enter',async()=>{
   adminKey=$('key').value.trim()
