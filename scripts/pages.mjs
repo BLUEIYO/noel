@@ -4,7 +4,7 @@ process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 await mkdir('docs',{recursive:true})
 const text=path=>readFile(path,'utf8')
 const page=await text('app/page.tsx')
-const main=page.match(/<main>[\s\S]*?<\/main>/)?.[0]
+const main=page.match(/<main>[\s\S]*?<\/main>/)?.[0]?.replace(/<canvas([^>]*)\/>/,'<canvas$1></canvas>')
 if(!main) throw Error('Cannot find tree markup')
 const css=(await text('app/globals.css')).replace('url(/script.woff2)','url(./script.woff2)')
 const files=['pine.webp','photos.webp','mini.webp','snow-sm.webp','snow.webp',
