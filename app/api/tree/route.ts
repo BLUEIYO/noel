@@ -53,11 +53,16 @@ export async function POST(req:Request){
   await save();return reply({ok:true})
  }
  if(op==='list'||op==='admin'){
-  const cards=(await sql('SELECT id,slot,created,author,style,mode,opens FROM cards WHERE yr=? ORDER BY created',yr).all<any>()).results
+  // Return previews only for newly visible public cards, never for sealed cards.
+  const known=Array.isArray(b.known)?b.known.slice(0,40).filter((s:unknown)=>typeof s==='string'&&s.length===36):[]
+  const cards=(await sql(`SELECT id,slot,created,author,style,mode,opens,
+    CASE WHEN (mode=0 OR (mode=3 AND opens<=?)) AND id NOT IN (SELECT value FROM json_each(?))
+      THEN json_object('body',body,'thumb',thumb) END AS preview
+    FROM cards WHERE yr=? ORDER BY created`,now,JSON.stringify(known),yr).all<any>()).results
   const {gate,surprise,...safe}=cfg
   const unlocked=now>=Date.UTC(yr,11,24,16)
   return reply({admin,year,yr,...(admin?{count:new Set(cards.map(x=>x.author)).size}:{}),cfg:{...safe,gated:!!gate,surprise:admin||unlocked?surprise:'',unlocked},
-   cards:cards.map(({author,...c})=>({...c,mine:who===author,locked:c.mode===3?c.opens>now:c.mode!==0}))})
+   cards:cards.map(({author,preview,...c})=>({...c,...(preview?JSON.parse(preview):{}),mine:who===author,locked:c.mode===3?c.opens>now:c.mode!==0}))})
  }
  const slot=b.slot
  const valid=Number.isInteger(slot)&&slot>=0&&slot<40

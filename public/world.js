@@ -5,14 +5,29 @@ const rand=()=> (seed=seed*16807%2147483647)/2147483647
 const clamp=(v,a=0,b=1)=>min(b,max(a,v))
 const mix=(a,b,t)=>a+t*(b-a)
 function image(url){const im=new Image();im.src=url;return im}
-const sky=image('/valley.png'),fir=image('/fir.png'),album=image('/moments.png')
-export const ready=Promise.all([sky.decode(),fir.decode(),album.decode()])
+const small=matchMedia('(max-width: 720px)').matches
+const sky=image(small?'/snow-sm.webp':'/snow.webp'),fir=image('/pine.webp')
+const album=new Image()
+let originals
+export const ready=Promise.all([sky.decode(),fir.decode()]).catch(async()=>{
+ if(!sky.naturalWidth)sky.src='/valley.png'
+ if(!fir.naturalWidth)fir.src='/fir.png'
+ await Promise.all([sky.decode(),fir.decode()])
+})
+ready.then(()=>{album.src='/mini.webp'},()=>{})
+function branch(ctx,u,v,w,h,x,y,width,height){
+ const scale=fir.naturalWidth/1254
+ ctx.drawImage(fir,u*scale,v*scale,w*scale,h*scale,x,y,width,height)
+}
 export const slots=[]
 for(const [y,n,offset] of [[.28,4,.45],[.425,6,-.72],[.57,8,.18],[.71,10,-.45],[.843,12,.21]]){
  for(let i=0;i<n;i++)slots.push({y:y+.027*sin(i*8+offset*3),a:offset+i*tau/n,r:.035+.367*y})
 }
 export const demos=[0,4,11,17,20,27].map((slot,i)=>({id:'d'+i,slot,demo:true,style:[0,0,1,5,0,0][i],pic:[0,2,null,null,1,3][i],body:['愿你每天都被爱包围。','下雪了，一起堆雪人吧！','平安喜乐','新年快乐','想和你一起去看雪山。','天冷了，给你留了一杯热可可。'][i]}))
-export function sample(i){
+export async function sample(i){
+ originals??=image('/photos.webp')
+ try{await originals.decode()}catch{originals=image('/moments.png');await originals.decode()}
+ const album=originals
  const c=document.createElement('canvas');c.width=c.height=540
  const w=album.width/2
  c.getContext('2d').drawImage(album,w*(i%2),w*Math.floor(i/2),w,w,0,0,540,540)
@@ -92,7 +107,7 @@ export function world(canvas,events){
    }
   }
   if(!started){started=true;if(intro>=0)intro=t}
-  const progress=photo?1:clamp((t-intro)/4800),ease=1-(1-progress)**3
+  const progress=photo?1:clamp((t-intro)/1650),ease=1-(1-progress)**3
   if(progress===1&&intro>=0)skip()
   document.body.classList.toggle('arrive',progress<.77)
   const mobile=W/H<.83, unit=min(H*(mobile?.59:.755),W*1.04),S=unit*zoom*(.42+.58*ease)
@@ -202,7 +217,7 @@ export function world(canvas,events){
     const w=S*f*[.102,.133,.09][p.i]
     const gx=x-w/2,gy=y-.965*w
     c.save();if(p.i===2)c.filter='grayscale(1) brightness(1.85)';if(!p.i)c.filter='sepia(.88) brightness(1.5)'
-    c.drawImage(fir,680,678,530,533,gx,gy,w,w);c.restore()
+    branch(c,680,678,530,533,gx,gy,w,w);c.restore()
     if(p.z>=0||abs(x-X)>.08*S)hit(x,gy+w/2,max(17,w*.46),()=>events.gift(p.i));continue
    }
    if(kind==='spray'||kind==='limb'){
@@ -211,10 +226,10 @@ export function world(canvas,events){
     const v=sin(p.a-angle)
     if(kind==='limb'){
      c.scale(v<0?-1:1,1);c.rotate(p.tilt-.03)
-     c.drawImage(fir,1,803,626,326,-w*.68,-w*.24,w*(.7+.45*abs(v)),w*.49)
+     branch(c,1,803,626,326,-w*.68,-w*.24,w*(.7+.45*abs(v)),w*.49)
     }else{
      c.rotate(p.tilt+.3*v)
-     c.drawImage(fir,p.snow?0:632,72,622,523,-w*.5,-w*.34,w,w*.78)
+     branch(c,p.snow?0:632,72,622,523,-w*.5,-w*.34,w,w*.78)
     }
     c.restore();continue
    }
@@ -279,7 +294,7 @@ export function world(canvas,events){
   for(let i=0;i<n;i++)snow.push({x,y,t:performance.now(),u:rand()*180-90,v:rand()*160-140,color:gold?'#ffca72':'white'})
  }
  function loop(t){if(!document.hidden&&t-last>=(pointers.size||target!==null?14:31))draw(t);requestAnimationFrame(loop)}
- ready.then(()=>requestAnimationFrame(loop))
+ ready.then(()=>requestAnimationFrame(loop),()=>{})
  const distance=()=>{let [a,b]=pointers.values();return Math.hypot(b.x-a.x,b.y-a.y)}
  canvas.onpointerdown=e=>{
   skip();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);dragAxis=pointers.size===1?null:"pinch";start=pointers.size===1?e:null
@@ -341,7 +356,7 @@ function drawCard(c,k){
  }else if(k.im||k.pic!=null){
   c.save();if(style===3||style===4||style===5){c.beginPath();c.arc(0,-2,style===5?24:32,0,tau);c.clip()}
   if(k.im)c.drawImage(k.im,-41,-37,82,76)
-  else {const w=album.width/2;c.drawImage(album,k.pic%2*w,Math.floor(k.pic/2)*w,w,w,-41,-37,82,76)}
+  else if(album.naturalWidth){const w=album.width/2;c.drawImage(album,k.pic%2*w,Math.floor(k.pic/2)*w,w,w,-41,-37,82,76)}
   c.restore()
  }else{
   c.fillStyle=style===5?'white':'#4b2713';c.textAlign='center';c.font='bold 17px KaiTi,serif'

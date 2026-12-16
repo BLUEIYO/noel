@@ -1,4 +1,4 @@
-import {world,ready,slots,demos,sample} from './world.js'
+import {world,ready,slots,demos,sample} from './world.js?v=3'
 import {setSound,ding} from './sound.js'
 const $=id=>document.getElementById(id),panel=$('panel'),nav=$('nav'),bar=$('bar'),notice=$('notice')
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
@@ -68,7 +68,7 @@ function actions(){
  }else{
   bar.innerHTML=button('hang',yr!==year?'回到今年':cfg?.closed?'查看祝福':'＋ 挂一张卡片',true)+button('skip','跳过')
   bind('skip',scene.skip)
-  bind('hang',async()=>{scene.skip();if(!cfg)return start();if(yr!==year){yr=year;first=true;return refresh()}if(cfg.closed)return wall();compose()})
+  bind('hang',async()=>{scene.skip();if(!cfg){await start();if(!cfg)return}if(yr!==year){yr=year;first=true;return refresh()}if(cfg.closed)return wall();compose()})
  }
 }
 function unlock(){
@@ -80,7 +80,8 @@ function unlock(){
 }
 async function refresh(auth=false){
  const id=++serial
- const a=await api(auth?'admin':'list')
+ const known=cards.filter(k=>!k.locked&&k.body!==undefined).map(k=>k.id)
+ const a=await api(auth?'admin':'list',{known})
  if(id!==serial)return false
  if(a.locked){unlock();return false}
  const old=cards,changed=!cfg||a.cfg.name!==cfg.name||yr!==a.yr||cfg.closed!==a.cfg.closed
@@ -92,15 +93,14 @@ async function refresh(auth=false){
  const fresh=a.cards.filter(k=>!old.some(p=>p.id===k.id))
  cards=a.cards.map(k=>{
   const prev=old.find(p=>p.id===k.id&&!p.locked)
-  return prev?Object.assign(prev,k):k
+  const {thumb,...meta}=k
+  const card=prev?Object.assign(prev,meta):meta
+  if(thumb){
+   const im=new Image();im.onload=()=>{card.im=im};im.src=thumb
+  }
+  return card
  })
  render()
- for(const k of cards.filter(k=>!k.locked&&k.body===undefined)){
-  api('read',{id:k.id}).then(o=>{
-   k.body=o.body
-   if(o.thumb){const i=new Image();i.onload=()=>{k.im=i};i.src=o.thumb}
-  }).catch(()=>{})
- }
  const latest=fresh.at(-1)
  if(!first&&latest&&!pending&&!draft){
   scene.arrive(latest);toast('一位朋友刚刚挂上了祝福')
@@ -108,8 +108,12 @@ async function refresh(auth=false){
  first=false
  return true
 }
-function start(){refresh().catch(()=>toast('连接暂时中断，稍后会自动重试'))}
-actions();ready.then(start).catch(()=>toast('场景加载失败，请刷新重试'))
+let loading
+function start(){
+ if(!loading)loading=refresh().catch(()=>toast('连接暂时中断，稍后会自动重试')).finally(()=>{loading=null})
+ return loading
+}
+actions();start();ready.catch(()=>toast('场景加载失败，请刷新重试'))
 setInterval(()=>{if(!document.hidden&&!pending&&!(panel.open&&($('key')||$('unlock'))))start()},6500)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending)start()})
 function audio(){
@@ -224,7 +228,7 @@ async function read(k,back=null,pass=''){
   ding(4)
   const data={id:k.id,pass}
   const info=k.demo?k:await api('read',data)
-  const src=k.demo?k.pic!=null?sample(k.pic):'':info.thumb?URL.createObjectURL(await api('photo',data)):''
+  const src=k.demo?k.pic!=null?await sample(k.pic):'':info.thumb?URL.createObjectURL(await api('photo',data)):''
   if(src.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(src),300000)
   modal(k.demo?'雪夜来信 · 示例':styles[k.style],'<div class="paper s'+k.style+'">'+(src?'<img src="'+src+'" alt="祝福照片">':'')+esc(info.body)+'</div>'+hint(k.demo?'示例卡片不计入祝福合集':date(k.created)+' · '+modes[k.mode])+manage(k)+(back?button('back','返回'):''));if(back)bind('back',back)
  }catch(e){toast(e.message)}

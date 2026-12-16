@@ -1,4 +1,4 @@
-@font-face{font-family:Noel;src:url(/script.woff2)}
+@font-face{font-family:Noel;font-display:swap;src:url(/script.woff2)}
 *{box-sizing:border-box}
 body{margin:0;color:#fff5da;background:#061125;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
 html,body,main{overscroll-behavior:none}
@@ -22,9 +22,9 @@ footer button{pointer-events:auto}
 .primary,a.action{background:linear-gradient(#fffbee,#ffdf9e);color:#402614;border:1px solid #fff5cc;box-shadow:0 0 26px #ffbb565c,inset 0 0 8px #fff8ea;font-weight:600}
 .primary:hover,a.action:hover{background:#ffe9b3;box-shadow:0 0 32px #ffb95790}
 #hang{font:600 21px/1.6 KaiTi,serif;letter-spacing:3px;padding:10px 38px}
-.arrive header,.arrive #hang{opacity:0}
+.arrive header{opacity:.85}
 #skip{display:none}
-.arrive #skip{display:block;position:absolute}
+.arrive #skip{display:none}
 dialog{font-size:16px;background:linear-gradient(155deg,#152841fa,#09162afa);padding:28px;width:min(440px,93vw);max-height:88dvh;border:1px solid #ffdeaa55;box-shadow:0 20px 70px #01081988;border-radius:24px;color:#fff4df;overscroll-behavior:contain;scrollbar-width:thin}
 dialog[open]{animation:open .22s ease-out}
 @keyframes open{from{opacity:0;transform:translateY(12px)}}
